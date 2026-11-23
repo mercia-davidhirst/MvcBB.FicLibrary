@@ -1,0 +1,152 @@
+@inject IBBCodeService BBCodeService
+@model ChapterDetailsDto
+@{
+    var book = Model.Book;
+    var chapter = Model.Chapter;
+    var perms = Model.Permissions;
+    var smilies = ViewBag.Smilies as Dictionary<string, string>;
+    var pageCount = Model.Pages.Count;
+    var current = Model.CurrentPage;
+    var pageNumber = Model.CurrentPageNumber;
+    ViewData["Title"] = chapter.DisplayTitle + " - " + book.Title;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Fic Library</a></li>
+        <li class="breadcrumb-item"><a asp-action="Book" asp-route-id="@book.Id">@book.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@chapter.DisplayTitle</li>
+    </ol>
+</nav>
+
+<partial name="~/Views/FicLibrary/_Alerts.cshtml" />
+
+@if (!chapter.IsPublished || !book.IsPublished)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-eye-slash"></i>
+        @if (!book.IsPublished)
+        {
+            @:This book is a <strong>draft</strong>, so only its author and administrators can see this chapter.
+        }
+        else
+        {
+            @:This chapter is a <strong>draft</strong>. Only the author and administrators can see it.
+        }
+    </div>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0 fic-title">@chapter.DisplayTitle</h1>
+        <small class="text-muted">@book.Title, by @book.AuthorUsername</small>
+    </div>
+    <div class="d-flex flex-wrap gap-1">
+        @if (perms.CanEdit)
+        {
+            <a asp-action="EditChapter" asp-route-id="@chapter.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit chapter</a>
+            <a asp-action="AddPage" asp-route-chapterId="@chapter.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg"></i> Add page</a>
+            @if (!chapter.IsPublished)
+            {
+                <form asp-action="PublishChapter" asp-route-id="@chapter.Id" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-globe"></i> Publish chapter</button>
+                </form>
+            }
+        }
+        @if (perms.CanUnpublish && chapter.IsPublished)
+        {
+            <form asp-action="UnpublishChapter" asp-route-id="@chapter.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Move this chapter back to draft?');">
+                <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-eye-slash"></i> Back to draft</button>
+            </form>
+        }
+        @if (perms.CanDelete)
+        {
+            <form asp-action="DeleteChapter" asp-route-id="@chapter.Id" method="post" class="d-inline"
+                  onsubmit="return confirm('Delete this chapter and all its pages? This can\'t be undone.');">
+                <input type="hidden" name="bookId" value="@book.Id" />
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete chapter</button>
+            </form>
+        }
+    </div>
+</div>
+
+@if (current == null)
+{
+    <p class="text-muted">@(perms.CanEdit ? "This chapter has no pages yet. Add the first one." : "This chapter has no pages yet.")</p>
+}
+else
+{
+    <article class="card mb-3">
+        @* Kept on one line: .fic-content preserves whitespace, so template indentation would show. *@
+        <div class="card-body fic-content fic-page">@Html.Raw(BBCodeService.ParseBBCode(current.Content, smilies))</div>
+        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <small class="text-muted">Page @pageNumber of @pageCount</small>
+            @if (perms.CanEdit || perms.CanDelete)
+            {
+                <div class="d-flex flex-wrap gap-1">
+                    @if (perms.CanEdit)
+                    {
+                        <a asp-action="EditPage" asp-route-id="@current.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit page</a>
+                        <form asp-action="MovePage" asp-route-id="@current.Id" method="post">
+                            <input type="hidden" name="chapterId" value="@chapter.Id" />
+                            <input type="hidden" name="currentPage" value="@pageNumber" />
+                            <input type="hidden" name="direction" value="-1" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move this page earlier" disabled="@(pageNumber <= 1)"><i class="bi bi-arrow-left"></i></button>
+                        </form>
+                        <form asp-action="MovePage" asp-route-id="@current.Id" method="post">
+                            <input type="hidden" name="chapterId" value="@chapter.Id" />
+                            <input type="hidden" name="currentPage" value="@pageNumber" />
+                            <input type="hidden" name="direction" value="1" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move this page later" disabled="@(pageNumber >= pageCount)"><i class="bi bi-arrow-right"></i></button>
+                        </form>
+                    }
+                    @if (perms.CanDelete)
+                    {
+                        <form asp-action="DeletePage" asp-route-id="@current.Id" method="post" onsubmit="return confirm('Delete this page? This can\'t be undone.');">
+                            <input type="hidden" name="chapterId" value="@chapter.Id" />
+                            <input type="hidden" name="currentPage" value="@pageNumber" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete page</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    </article>
+
+    @if (pageCount > 1)
+    {
+        <nav aria-label="Pages in this chapter">
+            <ul class="pagination flex-wrap justify-content-center">
+                <li class="page-item @(pageNumber <= 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Chapter" asp-route-id="@chapter.Id" asp-route-page="@(pageNumber - 1)">Previous page</a>
+                </li>
+                @for (var p = 1; p <= pageCount; p++)
+                {
+                    <li class="page-item @(p == pageNumber ? "active" : "")">
+                        <a class="page-link" asp-action="Chapter" asp-route-id="@chapter.Id" asp-route-page="@p">@p</a>
+                    </li>
+                }
+                <li class="page-item @(pageNumber >= pageCount ? "disabled" : "")">
+                    <a class="page-link" asp-action="Chapter" asp-route-id="@chapter.Id" asp-route-page="@(pageNumber + 1)">Next page</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}
+
+<div class="d-flex justify-content-between border-top pt-3 mt-3">
+    <div>
+        @if (Model.PreviousChapterId is int previousId)
+        {
+            <a asp-action="Chapter" asp-route-id="@previousId" class="btn btn-outline-secondary"><i class="bi bi-chevron-left"></i> Previous chapter</a>
+        }
+    </div>
+    <a asp-action="Book" asp-route-id="@book.Id" asp-fragment="chapters" class="btn btn-link">Contents</a>
+    <div>
+        @if (Model.NextChapterId is int nextId)
+        {
+            <a asp-action="Chapter" asp-route-id="@nextId" class="btn btn-outline-secondary">Next chapter <i class="bi bi-chevron-right"></i></a>
+        }
+    </div>
+</div>

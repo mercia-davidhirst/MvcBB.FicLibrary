@@ -1,0 +1,112 @@
+@model LibraryIndexModel
+@{
+    ViewData["Title"] = "Fic Library";
+    var results = Model.Results;
+    var searching = !string.IsNullOrEmpty(Model.Query) || Model.AuthorId != null;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="mb-0">Fic Library</h1>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Write a new book</a>
+</div>
+
+<partial name="~/Views/FicLibrary/_Alerts.cshtml" />
+
+<form asp-action="Index" method="get" class="row g-2 mb-4" role="search">
+    <div class="col-sm-6 col-lg-5">
+        <label for="q" class="visually-hidden">Search</label>
+        <input type="search" id="q" name="q" value="@Model.Query" class="form-control" maxlength="200" placeholder="Search by title or author" />
+    </div>
+    <div class="col-sm-3 col-lg-2">
+        <label for="by" class="visually-hidden">Search in</label>
+        <select id="by" name="by" class="form-select">
+            <option value="TitleOrAuthor" selected="@(Model.By == BookSearchField.TitleOrAuthor)">Title or author</option>
+            <option value="Title" selected="@(Model.By == BookSearchField.Title)">Title</option>
+            <option value="Author" selected="@(Model.By == BookSearchField.Author)">Author</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i> Search</button>
+        @if (searching)
+        {
+            <a asp-action="Index" class="btn btn-link">Clear</a>
+        }
+    </div>
+</form>
+
+<div class="row">
+    <div class="col-lg-9">
+        <h2 class="h4 mb-3">
+            @if (Model.AuthorId != null)
+            {
+                @:Books by @(Model.AuthorName ?? "this member")
+            }
+            else if (!string.IsNullOrEmpty(Model.Query))
+            {
+                @:Results for "@Model.Query"
+            }
+            else
+            {
+                @:Latest books
+            }
+        </h2>
+
+        @if (results.Items.Count == 0)
+        {
+            <p class="text-muted">@(searching ? "No published books match that search." : "No books have been published yet. Why not write the first?")</p>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-md-2 g-3 mb-3">
+                @foreach (var book in results.Items)
+                {
+                    <div class="col"><partial name="~/Views/FicLibrary/_BookCard.cshtml" model="book" /></div>
+                }
+            </div>
+
+            @if (results.TotalPages > 1)
+            {
+                <nav aria-label="Library pages">
+                    <ul class="pagination flex-wrap">
+                        @for (var p = 1; p <= results.TotalPages; p++)
+                        {
+                            <li class="page-item @(p == results.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-q="@Model.Query" asp-route-by="@Model.By"
+                                   asp-route-authorId="@Model.AuthorId" asp-route-page="@p">@p</a>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+            }
+        }
+    </div>
+
+    <div class="col-lg-3">
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="card-title mb-0">My books</h5></div>
+            <div class="list-group list-group-flush">
+                @if (Model.MyBooks.Count == 0)
+                {
+                    <div class="list-group-item text-muted small">You haven't written any books yet.</div>
+                }
+                @foreach (var book in Model.MyBooks)
+                {
+                    <a asp-action="Book" asp-route-id="@book.Id" class="list-group-item list-group-item-action">
+                        <div class="text-truncate">@book.Title</div>
+                        <small class="text-muted">
+                            @if (book.IsPublished)
+                            {
+                                <span class="badge bg-success">Published</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">Draft</span>
+                            }
+                            @book.PublishedChapterCount of @book.ChapterCount chapters published
+                        </small>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>

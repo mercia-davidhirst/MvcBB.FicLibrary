@@ -1,0 +1,51 @@
+@model ChapterFormModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Add a chapter" : "Edit chapter";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Fic Library</a></li>
+        <li class="breadcrumb-item"><a asp-action="Book" asp-route-id="@Model.BookId">@(Model.BookTitle ?? "Book")</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+
+<div class="card col-lg-8">
+    <div class="card-header"><h1 class="h4 mb-0">@ViewData["Title"]</h1></div>
+    <div class="card-body">
+        <form asp-action="@(isNew ? "AddChapter" : "EditChapter")" asp-route-id="@(isNew ? null : Model.Id)" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="BookId" />
+
+            <div class="mb-3">
+                <label asp-for="Title" class="form-label"></label>
+                <input asp-for="Title" class="form-control" maxlength="200" required placeholder="e.g. The Storm, Prologue, Appendix" />
+                <span asp-validation-for="Title" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="ChapterNumber" class="form-label"></label>
+                <input asp-for="ChapterNumber" type="number" min="0" max="100000" class="form-control" style="max-width: 12rem;" />
+                <div class="form-text">Leave empty for a prologue, interlude or appendix. Chapters are listed in the order you arrange them, not by number.</div>
+                <span asp-validation-for="ChapterNumber" class="text-danger"></span>
+            </div>
+
+            @if (isNew)
+            {
+                <p class="text-muted small">New chapters start as drafts.</p>
+            }
+
+            <button type="submit" class="btn btn-primary">@(isNew ? "Add chapter" : "Save")</button>
+            @if (isNew)
+            {
+                <a asp-action="Book" asp-route-id="@Model.BookId" class="btn btn-outline-secondary">Cancel</a>
+            }
+            else
+            {
+                <a asp-action="Chapter" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancel</a>
+            }
+        </form>
+    </div>
+</div>

@@ -1,0 +1,42 @@
+@inject IBBCodeService BBCodeService
+@model BookDto
+@{
+    // Plain-text teaser: tags stripped, then encoded by Razor.
+    var teaser = BBCodeService.StripBBCode(Model.Description);
+    if (teaser.Length > 220) { teaser = teaser[..220].TrimEnd() + "…"; }
+}
+<div class="card h-100 fic-book-card">
+    <div class="row g-0 h-100">
+        <div class="col-4 fic-cover-col">
+            <a asp-action="Book" asp-route-id="@Model.Id">
+                @if (Model.ImageUrl != null)
+                {
+                    <img src="@Model.ImageUrl" alt="" class="fic-cover" loading="lazy" />
+                }
+                else
+                {
+                    <div class="fic-cover fic-cover-placeholder"><i class="bi bi-book"></i></div>
+                }
+            </a>
+        </div>
+        <div class="col-8">
+            <div class="card-body py-2">
+                <h5 class="card-title mb-1 fic-title"><a asp-action="Book" asp-route-id="@Model.Id">@Model.Title</a></h5>
+                <div class="small text-muted mb-1">
+                    by <a asp-action="Index" asp-route-authorId="@Model.AuthorUserId">@Model.AuthorUsername</a>
+                    @if (!Model.IsPublished)
+                    {
+                        <span class="badge bg-warning text-dark ms-1">Draft</span>
+                    }
+                </div>
+                <p class="card-text small mb-1 fic-teaser">@teaser</p>
+                <div class="small text-muted">
+                    <span title="Published chapters"><i class="bi bi-journal-text"></i> @Model.PublishedChapterCount</span>
+                    <span class="ms-2" title="Likes"><i class="bi bi-heart"></i> @Model.LikeCount</span>
+                    <span class="ms-2" title="Comments"><i class="bi bi-chat"></i> @Model.CommentCount</span>
+                    <span class="ms-2" title="Last updated">@Model.UpdatedAt.ToString("d MMM yyyy")</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

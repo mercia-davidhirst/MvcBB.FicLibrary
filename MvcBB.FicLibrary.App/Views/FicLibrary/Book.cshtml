@@ -1,0 +1,184 @@
+@inject IBBCodeService BBCodeService
+@model BookDetailsDto
+@{
+    var book = Model.Book;
+    var perms = Model.Permissions;
+    var smilies = ViewBag.Smilies as Dictionary<string, string>;
+    ViewData["Title"] = book.Title;
+    var draftChapters = Model.Chapters.Count(c => !c.IsPublished);
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Fic Library</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@book.Title</li>
+    </ol>
+</nav>
+
+<partial name="~/Views/FicLibrary/_Alerts.cshtml" />
+
+@if (!book.IsPublished)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-eye-slash"></i> This book is a <strong>draft</strong>. Only its author and administrators can see it.
+    </div>
+}
+
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        @if (book.ImageUrl != null)
+        {
+            <img src="@book.ImageUrl" alt="Cover of @book.Title" class="img-fluid rounded fic-cover-large" />
+        }
+        else
+        {
+            <div class="fic-cover-large fic-cover-placeholder rounded"><i class="bi bi-book"></i></div>
+        }
+    </div>
+    <div class="col-md-9">
+        <h1 class="h2 mb-1 fic-title">@book.Title</h1>
+        <p class="text-muted mb-2">
+            by <a asp-action="Index" asp-route-authorId="@book.AuthorUserId">@book.AuthorUsername</a>
+            @if (book.PublishedAt != null)
+            {
+                <span> · first published @book.PublishedAt.Value.ToString("d MMM yyyy")</span>
+            }
+            <span> · updated @book.UpdatedAt.ToString("d MMM yyyy")</span>
+        </p>
+
+        <div class="fic-content mb-3">@Html.Raw(BBCodeService.ParseBBCode(book.Description, smilies))</div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            @if (perms.CanLike)
+            {
+                <form asp-action="Like" asp-route-id="@book.Id" method="post" class="d-inline">
+                    <input type="hidden" name="liked" value="@(Model.LikedByCurrentUser ? "false" : "true")" />
+                    <button type="submit" class="btn btn-sm @(Model.LikedByCurrentUser ? "btn-danger" : "btn-outline-danger")"
+                            title="@(Model.LikedByCurrentUser ? "Unlike" : "Like")">
+                        <i class="bi bi-heart@(Model.LikedByCurrentUser ? "-fill" : "")"></i> @book.LikeCount
+                    </button>
+                </form>
+            }
+            else
+            {
+                <span class="text-muted small" title="Likes"><i class="bi bi-heart"></i> @book.LikeCount @(book.LikeCount == 1 ? "like" : "likes")</span>
+            }
+
+            @if (perms.CanEdit)
+            {
+                <a asp-action="Edit" asp-route-id="@book.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit book</a>
+                <a asp-action="AddChapter" asp-route-bookId="@book.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg"></i> Add chapter</a>
+            }
+
+            @if (perms.CanPublish && (!book.IsPublished || draftChapters > 0))
+            {
+                <form asp-action="Publish" asp-route-id="@book.Id" method="post" class="d-inline-flex align-items-center gap-2 border rounded px-2 py-1">
+                    @if (draftChapters > 0)
+                    {
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="includeChapters" value="true" id="includeChapters" checked />
+                            <label class="form-check-label small" for="includeChapters">@(draftChapters == 1 ? "with its draft chapter" : $"with all {draftChapters} draft chapters")</label>
+                        </div>
+                    }
+                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-globe"></i> @(book.IsPublished ? "Publish chapters" : "Publish book")</button>
+                </form>
+            }
+            @if (perms.CanUnpublish && book.IsPublished)
+            {
+                <form asp-action="Unpublish" asp-route-id="@book.Id" method="post" class="d-inline"
+                      onsubmit="return confirm('Move this book back to draft? Nobody but the author and administrators will be able to see it.');">
+                    <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-eye-slash"></i> Back to draft</button>
+                </form>
+            }
+            @if (perms.CanDelete)
+            {
+                <form asp-action="Delete" asp-route-id="@book.Id" method="post" class="d-inline"
+                      onsubmit="return confirm('Delete this book, with all its chapters, pages, likes and comments? This can\'t be undone.');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Delete book</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>
+
+<h2 class="h4" id="chapters">Contents</h2>
+@if (Model.Chapters.Count == 0)
+{
+    <p class="text-muted">
+        @(perms.CanEdit ? "No chapters yet. Add the first one to start writing." : "No chapters have been published yet.")
+    </p>
+}
+else
+{
+    <div class="list-group mb-4">
+        @for (var i = 0; i < Model.Chapters.Count; i++)
+        {
+            var chapter = Model.Chapters[i];
+            <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <a asp-action="Chapter" asp-route-id="@chapter.Id" class="fw-semibold">@chapter.DisplayTitle</a>
+                    @if (!chapter.IsPublished)
+                    {
+                        <span class="badge bg-warning text-dark ms-1">Draft</span>
+                    }
+                    <small class="text-muted ms-1">@chapter.PageCount @(chapter.PageCount == 1 ? "page" : "pages")</small>
+                </div>
+                @if (perms.CanEdit)
+                {
+                    <div class="d-flex gap-1">
+                        <form asp-action="MoveChapter" asp-route-id="@chapter.Id" method="post">
+                            <input type="hidden" name="bookId" value="@book.Id" />
+                            <input type="hidden" name="direction" value="-1" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move up" disabled="@(i == 0)"><i class="bi bi-arrow-up"></i></button>
+                        </form>
+                        <form asp-action="MoveChapter" asp-route-id="@chapter.Id" method="post">
+                            <input type="hidden" name="bookId" value="@book.Id" />
+                            <input type="hidden" name="direction" value="1" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move down" disabled="@(i == Model.Chapters.Count - 1)"><i class="bi bi-arrow-down"></i></button>
+                        </form>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+<h2 class="h4" id="comments">Comments (@Model.Comments.Count)</h2>
+
+@if (perms.CanComment)
+{
+    <form asp-action="AddComment" asp-route-id="@book.Id" method="post" class="mb-3">
+        <div class="mb-2">
+            <label for="comment-content" class="visually-hidden">Add a comment</label>
+            <textarea id="comment-content" name="content" class="form-control" rows="3" maxlength="2000" required
+                      placeholder="Add a comment (BBCode works here too)"></textarea>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary">Post comment</button>
+    </form>
+}
+else
+{
+    <p class="text-muted small">Comments open once the book is published.</p>
+}
+
+@if (Model.Comments.Count == 0)
+{
+    <p class="text-muted">No comments yet.</p>
+}
+@foreach (var comment in Model.Comments)
+{
+    <div class="border-top pt-2 mb-2">
+        <div class="d-flex justify-content-between">
+            <strong>@comment.Username</strong>
+            <small class="text-muted">@comment.CreatedAt.ToString("d MMM yyyy - HH:mm")</small>
+        </div>
+        <div class="fic-content">@Html.Raw(BBCodeService.ParseBBCode(comment.Content, smilies))</div>
+        @if (comment.CanDelete)
+        {
+            <form asp-action="DeleteComment" asp-route-id="@comment.Id" method="post" onsubmit="return confirm('Delete this comment?');">
+                <input type="hidden" name="bookId" value="@book.Id" />
+                <button type="submit" class="btn btn-link btn-sm text-danger p-0">Delete</button>
+            </form>
+        }
+    </div>
+}

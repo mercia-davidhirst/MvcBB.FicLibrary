@@ -1,0 +1,56 @@
+@model PageFormModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Add a page" : "Edit page";
+    var smilies = ViewBag.Smilies as Dictionary<string, string>;
+    var bookId = ViewBag.BookId as int?;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Fic Library</a></li>
+        @if (bookId != null)
+        {
+            <li class="breadcrumb-item"><a asp-action="Book" asp-route-id="@bookId">@Model.BookTitle</a></li>
+        }
+        <li class="breadcrumb-item"><a asp-action="Chapter" asp-route-id="@Model.ChapterId">@(Model.ChapterTitle ?? "Chapter")</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+
+<partial name="~/Views/FicLibrary/_Alerts.cshtml" />
+
+<div class="card">
+    <div class="card-header"><h1 class="h4 mb-0">@ViewData["Title"]</h1></div>
+    <div class="card-body">
+        <form asp-action="@(isNew ? "AddPage" : "EditPage")" asp-route-id="@(isNew ? null : Model.Id)" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <input type="hidden" asp-for="ChapterId" />
+
+            <div class="mb-3">
+                <label asp-for="Content" class="form-label">Page text</label>
+                <partial name="~/Views/Shared/_BBCodeToolbar.cshtml" model="smilies" />
+                <textarea asp-for="Content" class="form-control fic-editor" rows="20" maxlength="100000" required></textarea>
+                <div class="form-text">
+                    BBCode and smilies work as in forum posts. A page holds up to 100,000 characters
+                    (<span id="fic-char-count">@Model.Content.Length</span> used); split longer chapters over several pages.
+                </div>
+                <span asp-validation-for="Content" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary">@(isNew ? "Add page" : "Save page")</button>
+            <a asp-action="Chapter" asp-route-id="@Model.ChapterId" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var editor = document.getElementById('Content');
+        var counter = document.getElementById('fic-char-count');
+        if (!editor || !counter) return;
+        var update = function () { counter.textContent = editor.value.length.toLocaleString(); };
+        editor.addEventListener('input', update);
+        update();
+    })();
+</script>

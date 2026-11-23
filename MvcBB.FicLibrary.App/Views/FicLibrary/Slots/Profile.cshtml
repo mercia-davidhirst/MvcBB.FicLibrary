@@ -1,0 +1,6 @@
+@model ProfileBooksModel
+<div class="fic-profile small mt-2">
+    <a asp-controller="FicLibrary" asp-action="Index" asp-route-authorId="@Model.UserId">
+        <i class="bi bi-book"></i> @Model.Count @(Model.Count == 1 ? "book" : "books") in the Fic Library
+    </a>
+</div>

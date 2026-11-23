@@ -1,0 +1,72 @@
+@model BookFormModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Write a new book" : "Edit book";
+    var smilies = ViewBag.Smilies as Dictionary<string, string>;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Fic Library</a></li>
+        @if (!isNew)
+        {
+            <li class="breadcrumb-item"><a asp-action="Book" asp-route-id="@Model.Id">@Model.Title</a></li>
+        }
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+
+<div class="card">
+    <div class="card-header"><h1 class="h4 mb-0">@ViewData["Title"]</h1></div>
+    <div class="card-body">
+        @if (isNew)
+        {
+            <p class="text-muted">Your book starts as a draft that only you (and administrators) can see. Publish it, or individual chapters, when you're ready.</p>
+        }
+
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.Id)" method="post" enctype="multipart/form-data">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="Title" class="form-label"></label>
+                <input asp-for="Title" class="form-control" maxlength="200" required />
+                <span asp-validation-for="Title" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label for="Content" class="form-label">Description</label>
+                <partial name="~/Views/Shared/_BBCodeToolbar.cshtml" model="smilies" />
+                @* id="Content": the shared BBCode toolbar inserts into the textarea with that id. *@
+                <textarea id="Content" name="Description" class="form-control" rows="6" maxlength="4000" required>@Model.Description</textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Image" class="form-label"></label>
+                @if (Model.CurrentImageUrl != null)
+                {
+                    <div class="mb-2"><img src="@Model.CurrentImageUrl" alt="Current cover" class="fic-cover-thumb rounded" /></div>
+                }
+                <input asp-for="Image" type="file" class="form-control" accept=".png,.jpg,.jpeg,.gif,.webp" />
+                <div class="form-text">PNG, JPG, GIF or WebP, up to 5 MB.</div>
+                @if (Model.CurrentImageUrl != null)
+                {
+                    <div class="form-check mt-2">
+                        <input asp-for="RemoveImage" class="form-check-input" />
+                        <label asp-for="RemoveImage" class="form-check-label"></label>
+                    </div>
+                }
+            </div>
+
+            <button type="submit" class="btn btn-primary">@(isNew ? "Create draft" : "Save")</button>
+            @if (isNew)
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            }
+            else
+            {
+                <a asp-action="Book" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancel</a>
+            }
+        </form>
+    </div>
+</div>
