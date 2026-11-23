@@ -48,9 +48,9 @@
     max-width: 14rem;
 }
 
-/* BBCode output: keep the writer's line breaks and paragraphs (core's
-   renderer leaves newlines as they are), and keep long words and images
-   inside the column. */
+/* BBCode output: core's renderer turns line breaks into <br />; pre-wrap
+   additionally keeps the writer's indentation and runs of spaces. Keep long
+   words and images inside the column. */
 .fic-content {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
