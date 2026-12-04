@@ -45,7 +45,8 @@ public class SupportTests
 
         Assert.False(FicLibraryAccess.CanLike(published, 1));
         Assert.True(FicLibraryAccess.CanLike(published, 2));
-        Assert.False(FicLibraryAccess.CanEdit(published, 2));
+        Assert.False(FicLibraryAccess.CanEdit(published, 2, isAdmin: false));
+        Assert.True(FicLibraryAccess.CanEdit(published, 2, isAdmin: true));
     }
 
     [Fact]

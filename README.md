@@ -47,6 +47,10 @@ reused through `MvcBB.Shared`:
   choice). Matching is "contains", ignoring case.
 - A **My books** panel lists the member's own books, drafts included, with
   how many of their chapters are published.
+- Administrators also see a **Drafts by other authors** panel under it: every
+  draft book written by someone else, newest first, 10 per page, with the
+  author, chapter count and a link to the book. It uses an Administrator-only
+  API endpoint (`GET api/mods/ficlibrary/books/drafts`); everyone else gets 403.
 - Clicking an author shows all of that author's published books.
 
 ### Books, chapters and pages
@@ -62,7 +66,9 @@ reused through `MvcBB.Shared`:
   Pages can be reordered too.
 
 ### Publishing
-- **Publish the book** to make it visible to every signed-in member. The
+- **Publish the book** to make it visible to every signed-in member.
+  Administrators can also publish another author's draft book or chapter
+  (the Publish buttons show for them). The
   author can publish it together with all its draft chapters (the default),
   or on its own.
 - **Publish a chapter** to make that chapter readable. If the book is still a
@@ -84,7 +90,8 @@ reused through `MvcBB.Shared`:
 | | Author | Other members | Administrators |
 | --- | --- | --- | --- |
 | See a draft book or chapter | Yes | No (404) | Yes |
-| Edit, add to, reorder, publish | Yes | No | No |
+| Edit, add to, reorder | Yes | No | Yes |
+| Publish a book or chapter | Yes | No | Yes (the author stays shown) |
 | Move a book or chapter back to draft | Yes | No | Yes |
 | Delete a book, chapter or page | Own only | No | Any |
 | Like a published book | No | Yes | Yes (not their own) |
@@ -190,3 +197,18 @@ disk, exclude `/images/ficlibrary/` so requests reach MvcBB.App.
   already shows at the top of every page. They now show once.
 - MvcBB.API re-runs the mod's install step because the version changed. It
   makes no schema changes in this release.
+
+## Upgrading to 1.1.0
+
+Replace both DLLs and restart both processes (the API and the App must be
+upgraded together, since the library page now calls a new endpoint).
+
+- Administrators now see a "Drafts by other authors" card under "My books" on
+  the Fic Library page, listing other members' draft books (author, chapter
+  count, link). It is paged, newest first.
+- New Administrator-only API endpoint `GET /api/mods/ficlibrary/books/drafts`.
+  No schema changes.
+- Administrators have every control an author has over any book: edit, add and
+  reorder chapters and pages, publish, back to draft and delete (previously
+  only the author could edit or publish). The author remains the one shown; no
+  notifications exist in the mod, so the author isn't told.

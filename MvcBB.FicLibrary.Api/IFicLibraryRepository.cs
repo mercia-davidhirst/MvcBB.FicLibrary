@@ -15,6 +15,12 @@ namespace MvcBB.FicLibrary.Api
         /// <summary>Every book by this author, drafts included, most recently updated first.</summary>
         IReadOnlyList<Book> GetByAuthor(int authorUserId);
 
+        /// <summary>
+        /// Draft books written by anyone except <paramref name="exceptUserId"/>, most
+        /// recently updated first. For the Administrator's review list only.
+        /// </summary>
+        PagedBooks GetOthersDrafts(int exceptUserId, int page, int pageSize);
+
         Book? GetBook(int id);
 
         /// <summary>Whether another book (not <paramref name="exceptBookId"/>) already uses this image file.</summary>

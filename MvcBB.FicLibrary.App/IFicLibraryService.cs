@@ -10,6 +10,10 @@ namespace MvcBB.FicLibrary.App
     {
         Task<PagedBooksDto> SearchAsync(string? query, BookSearchField by, int? authorId, int page, int pageSize);
         Task<IReadOnlyList<BookDto>> GetMyBooksAsync();
+
+        /// <summary>Other authors' draft books, one page at a time. Administrators only.</summary>
+        Task<PagedBooksDto> GetOthersDraftsAsync(int page, int pageSize);
+
         Task<BookDetailsDto?> GetBookAsync(int id);
         Task<BookDto> CreateBookAsync(string title, string description, string? imageFileName);
 

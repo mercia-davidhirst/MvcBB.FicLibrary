@@ -45,12 +45,12 @@
         {
             <a asp-action="EditChapter" asp-route-id="@chapter.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit chapter</a>
             <a asp-action="AddPage" asp-route-chapterId="@chapter.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg"></i> Add page</a>
-            @if (!chapter.IsPublished)
-            {
-                <form asp-action="PublishChapter" asp-route-id="@chapter.Id" method="post" class="d-inline">
-                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-globe"></i> Publish chapter</button>
-                </form>
-            }
+        }
+        @if (perms.CanPublish && !chapter.IsPublished)
+        {
+            <form asp-action="PublishChapter" asp-route-id="@chapter.Id" method="post" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-globe"></i> Publish chapter</button>
+            </form>
         }
         @if (perms.CanUnpublish && chapter.IsPublished)
         {

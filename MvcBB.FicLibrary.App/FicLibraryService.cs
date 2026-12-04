@@ -47,6 +47,10 @@ namespace MvcBB.FicLibrary.App
         public async Task<IReadOnlyList<BookDto>> GetMyBooksAsync() =>
             await GetAsync<List<BookDto>>(Base + "books/mine") ?? new List<BookDto>();
 
+        public async Task<PagedBooksDto> GetOthersDraftsAsync(int page, int pageSize) =>
+            await GetAsync<PagedBooksDto>($"{Base}books/drafts?page={page.ToString(CultureInfo.InvariantCulture)}&pageSize={pageSize.ToString(CultureInfo.InvariantCulture)}")
+                ?? new PagedBooksDto();
+
         public Task<BookDetailsDto?> GetBookAsync(int id) => GetAsync<BookDetailsDto>($"{Base}books/{id}");
 
         public async Task<BookDto> CreateBookAsync(string title, string description, string? imageFileName) =>

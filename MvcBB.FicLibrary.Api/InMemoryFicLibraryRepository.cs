@@ -71,6 +71,26 @@ namespace MvcBB.FicLibrary.Api
             }
         }
 
+        public PagedBooks GetOthersDrafts(int exceptUserId, int page, int pageSize)
+        {
+            lock (_store.Lock)
+            {
+                var matches = _store.Books
+                    .Where(b => !b.IsPublished && b.AuthorUserId != exceptUserId)
+                    .Select(CopyBook)
+                    .OrderByDescending(b => b.UpdatedAt).ThenByDescending(b => b.Id)
+                    .ToList();
+
+                return new PagedBooks
+                {
+                    Items = matches.Skip((page - 1) * pageSize).Take(pageSize).ToList(),
+                    Page = page,
+                    PageSize = pageSize,
+                    TotalCount = matches.Count
+                };
+            }
+        }
+
         public Book? GetBook(int id)
         {
             lock (_store.Lock)

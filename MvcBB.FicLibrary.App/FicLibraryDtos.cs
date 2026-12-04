@@ -131,6 +131,9 @@ namespace MvcBB.FicLibrary.App
     {
         public PagedBooksDto Results { get; set; } = new();
         public IReadOnlyList<BookDto> MyBooks { get; set; } = Array.Empty<BookDto>();
+
+        /// <summary>Other authors' drafts. Only loaded for Administrators (null otherwise).</summary>
+        public PagedBooksDto? OthersDrafts { get; set; }
         public string? Query { get; set; }
         public BookSearchField By { get; set; }
         public int? AuthorId { get; set; }

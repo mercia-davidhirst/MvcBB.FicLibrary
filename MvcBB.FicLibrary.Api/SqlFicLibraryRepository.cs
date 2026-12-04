@@ -73,6 +73,21 @@ namespace MvcBB.FicLibrary.Api
                 ORDER BY b.UpdatedAt DESC, b.Id DESC", new { AuthorUserId = authorUserId }).ToList();
         }
 
+        public PagedBooks GetOthersDrafts(int exceptUserId, int page, int pageSize)
+        {
+            const string where = " WHERE b.IsPublished = 0 AND b.AuthorUserId <> @ExceptUserId";
+            var parameters = new { ExceptUserId = exceptUserId, Skip = (page - 1) * pageSize, Take = pageSize };
+
+            using var connection = _connectionFactory.CreateConnection();
+            var items = connection.Query<Book>(BookSelect + where + @"
+                ORDER BY b.UpdatedAt DESC, b.Id DESC
+                OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY", parameters).ToList();
+            var total = connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM dbo.Mod_FicLibrary_Books b" + where, parameters);
+
+            return new PagedBooks { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
+        }
+
         public Book? GetBook(int id)
         {
             using var connection = _connectionFactory.CreateConnection();

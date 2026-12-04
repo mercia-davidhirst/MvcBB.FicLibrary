@@ -73,14 +73,37 @@ public class FicLibraryControllerTests
     }
 
     [Fact]
-    public void OnlyTheAuthorCanPublish_ButAdminCanMoveBackToDraft()
+    public void AdminCanPublishAnotherAuthorsDraft_ButOtherMembersCannot()
+    {
+        var h = new ApiTestHarness();
+        var book = h.CreateBook();
+        var chapter = h.CreateChapter(book.Id, "One");
+        var other = h.CreateChapter(book.Id, "Two");
+
+        Assert.True(Value(h.As(AdminId).GetBook(book.Id)).Permissions.CanPublish);
+        Assert.True(Value(h.As(AdminId).GetBook(book.Id)).Permissions.CanEdit);
+        Assert.False(Value(h.As(AdminId).GetBook(book.Id)).Permissions.IsAuthor);
+
+        Assert.Equal(404, StatusOf(h.As(ReaderId).SetBookPublished(book.Id, new SetBookPublishedRequest { IsPublished = true })));
+        Assert.Equal(200, StatusOf(h.As(AdminId).SetChapterPublished(chapter.Id, new SetPublishedRequest { IsPublished = true })));
+        Assert.True(h.Repository.GetBook(book.Id)!.IsPublished);
+        Assert.Equal(1, h.Repository.GetBook(book.Id)!.PublishedChapterCount);
+
+        Assert.Equal(204, StatusOf(h.As(AdminId).SetBookPublished(book.Id, new SetBookPublishedRequest { IsPublished = true, IncludeChapters = true })));
+        Assert.True(h.Repository.GetChapter(other.Id)!.IsPublished);
+        Assert.Equal(ApiTestHarness.AuthorId, h.Repository.GetBook(book.Id)!.AuthorUserId);
+        Assert.Equal(403, StatusOf(h.As(ReaderId).SetBookPublished(book.Id, new SetBookPublishedRequest { IsPublished = false })));
+    }
+
+    [Fact]
+    public void OnlyAuthorOrAdminCanPublish_AndAdminCanMoveBackToDraft()
     {
         var h = new ApiTestHarness();
         var book = h.CreateBook();
         var chapter = h.CreateChapter(book.Id, "One");
 
-        Assert.Equal(403, StatusOf(h.As(AdminId).SetBookPublished(book.Id, new SetBookPublishedRequest { IsPublished = true })));
-        Assert.Equal(403, StatusOf(h.As(AdminId).SetChapterPublished(chapter.Id, new SetPublishedRequest { IsPublished = true })));
+        Assert.Equal(404, StatusOf(h.As(ReaderId).SetBookPublished(book.Id, new SetBookPublishedRequest { IsPublished = true })));
+        Assert.Equal(404, StatusOf(h.As(ReaderId).SetChapterPublished(chapter.Id, new SetPublishedRequest { IsPublished = true })));
 
         h.As(AuthorId).SetBookPublished(book.Id, new SetBookPublishedRequest { IsPublished = true, IncludeChapters = true });
 
@@ -96,7 +119,7 @@ public class FicLibraryControllerTests
     // ---- Editing and deleting ----
 
     [Fact]
-    public void OtherMembersAndAdmins_CannotEditSomeoneElsesBook()
+    public void OtherMembers_CannotEditSomeoneElsesBook_ButAdminsCan()
     {
         var h = new ApiTestHarness();
         var book = h.CreateBook();
@@ -106,11 +129,20 @@ public class FicLibraryControllerTests
 
         var update = new SaveBookRequest { Title = "Hijacked", Description = "Mine now" };
         Assert.Equal(403, StatusOf(h.As(ReaderId).UpdateBook(book.Id, update)));
-        Assert.Equal(403, StatusOf(h.As(AdminId).UpdateBook(book.Id, update)));
         Assert.Equal(403, StatusOf(h.As(ReaderId).CreateChapter(book.Id, new SaveChapterRequest { Title = "Mine" })));
         Assert.Equal(403, StatusOf(h.As(ReaderId).UpdatePage(page.Id, new SavePageRequest { Content = "Mine" })));
         Assert.Equal(403, StatusOf(h.As(ReaderId).CreatePage(chapter.Id, new SavePageRequest { Content = "Mine" })));
         Assert.Equal("The Long Road", h.Repository.GetBook(book.Id)!.Title);
+
+        // An Administrator has every control the author has.
+        Assert.True(StatusOf(h.As(AdminId).UpdateBook(book.Id, update)) is 200 or 204);
+        Assert.Equal("Hijacked", h.Repository.GetBook(book.Id)!.Title);
+        Assert.Equal(AuthorId, h.Repository.GetBook(book.Id)!.AuthorUserId);
+        Assert.True(StatusOf(h.As(AdminId).CreateChapter(book.Id, new SaveChapterRequest { Title = "Added" })) is 200 or 201);
+        Assert.True(StatusOf(h.As(AdminId).UpdatePage(page.Id, new SavePageRequest { Content = "Fixed" })) is 200 or 204);
+        Assert.True(StatusOf(h.As(AdminId).CreatePage(chapter.Id, new SavePageRequest { Content = "More" })) is 200 or 201);
+        Assert.Equal("Fixed", h.Repository.GetPage(page.Id)!.Content);
+        Assert.Equal(2, h.Repository.GetChapters(book.Id).Count);
     }
 
     [Fact]
@@ -303,7 +335,9 @@ public class FicLibraryControllerTests
         Assert.Null(order[0].ChapterNumber);
         Assert.Equal(1, order[1].ChapterNumber);
 
-        Assert.Equal(403, StatusOf(h.As(AdminId).MoveChapter(one.Id, new MoveRequest { Direction = -1 })));
+        Assert.Equal(404, StatusOf(h.As(ReaderId).MoveChapter(one.Id,new MoveRequest { Direction = -1 })));
+        Assert.Equal(204, StatusOf(h.As(AdminId).MoveChapter(prologue.Id, new MoveRequest { Direction = 1 })));
+        Assert.Equal(new[] { one.Id, prologue.Id }, h.Repository.GetChapters(book.Id).Select(c => c.Id));
     }
 
     [Fact]
@@ -341,6 +375,65 @@ public class FicLibraryControllerTests
         Assert.Equal(400, StatusOf(h.As(AuthorId).CreatePage(chapter.Id, new SavePageRequest { Content = "   " })));
         Assert.Equal(400, StatusOf(h.As(AuthorId).CreateChapter(book.Id, new SaveChapterRequest { Title = "  " })));
         Assert.Equal(400, StatusOf(h.As(AuthorId).CreateBook(new SaveBookRequest { Title = " ", Description = "D" })));
+    }
+
+    // ---- Administrator's list of other authors' drafts ----
+
+    [Fact]
+    public void OthersDrafts_AdminSeesOnlyOtherMembersDrafts()
+    {
+        var h = new ApiTestHarness();
+        var authorDraft = h.CreateBook("Author draft");
+        var readerDraft = h.CreateBook("Reader draft", authorId: ReaderId);
+        var adminDraft = h.CreateBook("Admin draft", authorId: AdminId);
+        var published = h.CreateBook("Published", authorId: ReaderId);
+        h.As(ReaderId).SetBookPublished(published.Id, new SetBookPublishedRequest { IsPublished = true, IncludeChapters = true });
+        h.CreateChapter(authorDraft.Id, "One", 1);
+
+        var result = Value(h.As(AdminId).OthersDrafts());
+
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(new[] { readerDraft.Id, authorDraft.Id }, result.Items.Select(b => b.Id));
+        Assert.DoesNotContain(result.Items, b => b.Id == adminDraft.Id || b.Id == published.Id);
+        Assert.Equal("Quillwright", result.Items.Single(b => b.Id == authorDraft.Id).AuthorUsername);
+        Assert.Equal(1, result.Items.Single(b => b.Id == authorDraft.Id).ChapterCount);
+    }
+
+    [Fact]
+    public void OthersDrafts_IsAdminOnly()
+    {
+        var h = new ApiTestHarness();
+        h.CreateBook();
+
+        Assert.Equal(403, StatusOf(h.As(AuthorId).OthersDrafts()));
+        Assert.Equal(403, StatusOf(h.As(ReaderId).OthersDrafts()));
+        Assert.Equal(200, StatusOf(h.As(AdminId).OthersDrafts()));
+    }
+
+    [Fact]
+    public void OthersDrafts_ArePaged()
+    {
+        var h = new ApiTestHarness();
+        for (var i = 1; i <= 5; i++) h.CreateBook("Draft " + i);
+
+        var second = Value(h.As(AdminId).OthersDrafts(page: 2, pageSize: 2));
+
+        Assert.Equal(5, second.TotalCount);
+        Assert.Equal(2, second.Items.Count);
+        Assert.Equal(2, second.Page);
+        Assert.Single(Value(h.As(AdminId).OthersDrafts(page: 3, pageSize: 2)).Items);
+    }
+
+    [Fact]
+    public void OthersDrafts_DropsABookOnceItIsPublished()
+    {
+        var h = new ApiTestHarness();
+        var book = h.CreateBook();
+        Assert.Single(Value(h.As(AdminId).OthersDrafts()).Items);
+
+        h.As(AuthorId).SetBookPublished(book.Id, new SetBookPublishedRequest { IsPublished = true, IncludeChapters = true });
+
+        Assert.Empty(Value(h.As(AdminId).OthersDrafts()).Items);
     }
 
     [Fact]

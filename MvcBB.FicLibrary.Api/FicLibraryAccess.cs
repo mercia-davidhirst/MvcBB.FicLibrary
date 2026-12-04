@@ -7,7 +7,8 @@ namespace MvcBB.FicLibrary.Api
     /// - A draft book, and everything in it, is visible only to its author and
     ///   Administrators.
     /// - In a published book, readers see only the published chapters.
-    /// - Only the author edits, adds to, reorders or publishes their book.
+    /// - The author or an Administrator edits, adds to, reorders, publishes or
+    ///   unpublishes a book (an Administrator has every control the author has).
     /// - The author or an Administrator can delete anything in a book, and can
     ///   move a book or chapter back to draft.
     /// - Any signed-in member except the author can like a published book.
@@ -24,9 +25,16 @@ namespace MvcBB.FicLibrary.Api
         public static bool CanViewChapter(Book book, Chapter chapter, int viewerId, bool isAdmin) =>
             isAdmin || IsAuthor(book, viewerId) || (book.IsPublished && chapter.IsPublished);
 
-        public static bool CanEdit(Book book, int viewerId) => IsAuthor(book, viewerId);
+        /// <summary>Only Administrators can list drafts that belong to other members.</summary>
+        public static bool CanListOthersDrafts(bool isAdmin) => isAdmin;
+
+        /// <summary>The author, or an Administrator, who has every control an author has.</summary>
+        public static bool CanEdit(Book book, int viewerId, bool isAdmin) => isAdmin || IsAuthor(book, viewerId);
 
         public static bool CanDelete(Book book, int viewerId, bool isAdmin) => isAdmin || IsAuthor(book, viewerId);
+
+        /// <summary>The author, or an Administrator publishing a draft on their behalf.</summary>
+        public static bool CanPublish(Book book, int viewerId, bool isAdmin) => CanEdit(book, viewerId, isAdmin);
 
         public static bool CanUnpublish(Book book, int viewerId, bool isAdmin) => isAdmin || IsAuthor(book, viewerId);
 
@@ -40,9 +48,9 @@ namespace MvcBB.FicLibrary.Api
         public static BookPermissions For(Book book, int viewerId, bool isAdmin) => new()
         {
             IsAuthor = IsAuthor(book, viewerId),
-            CanEdit = CanEdit(book, viewerId),
+            CanEdit = CanEdit(book, viewerId, isAdmin),
             CanDelete = CanDelete(book, viewerId, isAdmin),
-            CanPublish = CanEdit(book, viewerId),
+            CanPublish = CanPublish(book, viewerId, isAdmin),
             CanUnpublish = CanUnpublish(book, viewerId, isAdmin),
             CanLike = CanLike(book, viewerId),
             CanComment = CanComment(book)

@@ -16,6 +16,7 @@ namespace MvcBB.FicLibrary.App
     public class FicLibraryController : Controller
     {
         public const int LibraryPageSize = 20;
+        public const int DraftsPageSize = 10;
 
         private readonly IFicLibraryService _service;
         private readonly IBookImageStorage _imageStorage;
@@ -31,7 +32,7 @@ namespace MvcBB.FicLibrary.App
         // ================= Library =================
 
         /// <summary>Latest published books, a title/author search, and the member's own books.</summary>
-        public async Task<IActionResult> Index(string? q, BookSearchField by = BookSearchField.TitleOrAuthor, int? authorId = null, int page = 1)
+        public async Task<IActionResult> Index(string? q, BookSearchField by = BookSearchField.TitleOrAuthor, int? authorId = null, int page = 1, int draftPage = 1)
         {
             if (!Enum.IsDefined(by)) by = BookSearchField.TitleOrAuthor;
             var model = new LibraryIndexModel { Query = q?.Trim(), By = by, AuthorId = authorId is > 0 ? authorId : null };
@@ -39,6 +40,8 @@ namespace MvcBB.FicLibrary.App
             {
                 model.Results = await _service.SearchAsync(model.Query, by, model.AuthorId, Math.Max(page, 1), LibraryPageSize);
                 model.MyBooks = await _service.GetMyBooksAsync();
+                if (User.IsInRole("Administrator"))
+                    model.OthersDrafts = await _service.GetOthersDraftsAsync(Math.Max(draftPage, 1), DraftsPageSize);
                 if (model.AuthorId != null)
                     model.AuthorName = model.Results.Items.FirstOrDefault()?.AuthorUsername;
             }
@@ -177,8 +180,8 @@ namespace MvcBB.FicLibrary.App
             {
                 await _service.SetBookPublishedAsync(id, true, includeChapters);
                 TempData["Success"] = includeChapters
-                    ? "Your book and all its chapters are published."
-                    : "Your book is published. Only its published chapters can be read.";
+                    ? "The book and all its chapters are published."
+                    : "The book is published. Only its published chapters can be read.";
             },
             () => RedirectToAction(nameof(Book), new { id }));
 

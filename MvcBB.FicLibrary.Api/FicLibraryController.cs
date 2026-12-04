@@ -60,6 +60,16 @@ namespace MvcBB.FicLibrary.Api
             return Ok(_repository.GetByAuthor(userId));
         }
 
+        /// <summary>Other authors' draft books, for Administrators only (their own drafts are in "mine").</summary>
+        [HttpGet("books/drafts")]
+        public ActionResult<PagedBooks> OthersDrafts(int page = 1, int pageSize = DefaultPageSize)
+        {
+            if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
+            if (!FicLibraryAccess.CanListOthersDrafts(isAdmin)) return NotYours("list other members' drafts");
+
+            return Ok(_repository.GetOthersDrafts(userId, Math.Clamp(page, 1, MaxPage), Math.Clamp(pageSize, 1, MaxPageSize)));
+        }
+
         [HttpGet("books/{id:int}")]
         public ActionResult<BookDetails> GetBook(int id)
         {
@@ -115,7 +125,7 @@ namespace MvcBB.FicLibrary.Api
             if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
             var book = _repository.GetBook(id);
             if (book == null || !FicLibraryAccess.CanViewBook(book, userId, isAdmin)) return BookNotFound();
-            if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("edit this book");
+            if (!FicLibraryAccess.CanEdit(book, userId, isAdmin)) return NotYours("edit this book");
 
             var title = Filter(request.Title, FicLibraryLimits.TitleLength);
             var description = Filter(request.Description, FicLibraryLimits.DescriptionLength);
@@ -145,7 +155,7 @@ namespace MvcBB.FicLibrary.Api
             var book = _repository.GetBook(id);
             if (book == null || !FicLibraryAccess.CanViewBook(book, userId, isAdmin)) return BookNotFound();
 
-            if (request.IsPublished && !FicLibraryAccess.CanEdit(book, userId)) return NotYours("publish this book");
+            if (request.IsPublished && !FicLibraryAccess.CanPublish(book, userId, isAdmin)) return NotYours("publish this book");
             if (!request.IsPublished && !FicLibraryAccess.CanUnpublish(book, userId, isAdmin)) return NotYours("unpublish this book");
 
             _repository.SetBookPublished(id, request.IsPublished, request.IsPublished && request.IncludeChapters);
@@ -206,7 +216,7 @@ namespace MvcBB.FicLibrary.Api
             if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
             var book = _repository.GetBook(bookId);
             if (book == null || !FicLibraryAccess.CanViewBook(book, userId, isAdmin)) return BookNotFound();
-            if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("add chapters to this book");
+            if (!FicLibraryAccess.CanEdit(book, userId, isAdmin)) return NotYours("add chapters to this book");
 
             var title = Filter(request.Title, FicLibraryLimits.TitleLength);
             if (title.Length == 0) return BadRequest(new { message = "Please give the chapter a title." });
@@ -220,7 +230,7 @@ namespace MvcBB.FicLibrary.Api
         {
             if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
             if (!TryLoadChapter(id, userId, isAdmin, out var book, out var chapter)) return ChapterNotFound();
-            if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("edit this chapter");
+            if (!FicLibraryAccess.CanEdit(book, userId, isAdmin)) return NotYours("edit this chapter");
 
             var title = Filter(request.Title, FicLibraryLimits.TitleLength);
             if (title.Length == 0) return BadRequest(new { message = "Please give the chapter a title." });
@@ -246,7 +256,7 @@ namespace MvcBB.FicLibrary.Api
 
             if (request.IsPublished)
             {
-                if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("publish this chapter");
+                if (!FicLibraryAccess.CanPublish(book, userId, isAdmin)) return NotYours("publish this chapter");
                 _repository.SetChapterPublished(id, true);
                 if (book.IsPublished)
                     _repository.TouchBook(book.Id);
@@ -265,7 +275,7 @@ namespace MvcBB.FicLibrary.Api
         {
             if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
             if (!TryLoadChapter(id, userId, isAdmin, out var book, out _)) return ChapterNotFound();
-            if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("reorder this book");
+            if (!FicLibraryAccess.CanEdit(book, userId, isAdmin)) return NotYours("reorder this book");
 
             _repository.MoveChapter(id, request.Direction);
             return NoContent();
@@ -300,7 +310,7 @@ namespace MvcBB.FicLibrary.Api
         {
             if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
             if (!TryLoadChapter(chapterId, userId, isAdmin, out var book, out var chapter)) return ChapterNotFound();
-            if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("add pages to this chapter");
+            if (!FicLibraryAccess.CanEdit(book, userId, isAdmin)) return NotYours("add pages to this chapter");
 
             var content = Filter(request.Content, int.MaxValue);
             if (content.Trim().Length == 0) return BadRequest(new { message = "The page is empty." });
@@ -315,7 +325,7 @@ namespace MvcBB.FicLibrary.Api
         {
             if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
             if (!TryLoadPage(id, userId, isAdmin, out var book, out var chapter, out var page)) return PageNotFound();
-            if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("edit this page");
+            if (!FicLibraryAccess.CanEdit(book, userId, isAdmin)) return NotYours("edit this page");
 
             var content = Filter(request.Content, int.MaxValue);
             if (content.Trim().Length == 0) return BadRequest(new { message = "The page is empty." });
@@ -331,7 +341,7 @@ namespace MvcBB.FicLibrary.Api
         {
             if (Viewer is not (int userId, bool isAdmin)) return Unauthorized();
             if (!TryLoadPage(id, userId, isAdmin, out var book, out _, out _)) return PageNotFound();
-            if (!FicLibraryAccess.CanEdit(book, userId)) return NotYours("reorder this chapter");
+            if (!FicLibraryAccess.CanEdit(book, userId, isAdmin)) return NotYours("reorder this chapter");
 
             _repository.MovePage(id, request.Direction);
             return NoContent();
