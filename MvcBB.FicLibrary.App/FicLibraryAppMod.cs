@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using MvcBB.FicLibrary.App.ViewComponents;
 using MvcBB.ModKit;
+using MvcBB.Shared.Services;
 
 namespace MvcBB.FicLibrary.App
 {
@@ -18,14 +20,29 @@ namespace MvcBB.FicLibrary.App
             var apiBaseUrl = configuration["Api:BaseUrl"]
                 ?? throw new InvalidOperationException("Api:BaseUrl is not configured");
 
-            services.AddHttpClient(HttpClientName, client =>
+            var apiUri = new Uri(apiBaseUrl);
+
+            var httpClient = services.AddHttpClient(HttpClientName, client =>
             {
-                client.BaseAddress = new Uri(apiBaseUrl);
+                client.BaseAddress = apiUri;
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
                 // The home page and profile widgets call the API on page views:
                 // a hung API should delay a page by seconds, not HttpClient's 100.
                 client.Timeout = TimeSpan.FromSeconds(10);
             });
+
+            // Opt-in (the Api:UseLoopback / Api:LoopbackAddress settings the forum
+            // itself uses): reach a same-server API over loopback.
+            if (configuration.GetValue<bool>("Api:UseLoopback"))
+            {
+                httpClient.ConfigurePrimaryHttpMessageHandler(sp =>
+                {
+                    var handler = new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+                    LoopbackConnector.Apply(handler, apiUri, configuration["Api:LoopbackAddress"],
+                        sp.GetRequiredService<ILoggerFactory>().CreateLogger("MvcBB.FicLibrary.ApiLoopback"));
+                    return handler;
+                });
+            }
 
             services.AddScoped<IFicLibraryService, FicLibraryService>();
             services.AddScoped<IBookImageStorage, BookImageStorageService>();

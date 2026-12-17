@@ -12,11 +12,12 @@ namespace MvcBB.FicLibrary.Api
 
         public string Id => ModId;
         public string Name => "Fic Library";
-        public string Version => "1.1.0";
+        public string Version => "1.1.1";
 
         // Uses core's view slots (home page and profile), added in ModKit 1.1.0.
-        public string MinCoreVersion => "1.1.0";
+        public string MinCoreVersion => "1.1.1";
         public string? MaxCoreVersion => null;
+        public string? MinAppVersion => "1.6.3";
 
         public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
         {
